@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Karaoke Pro V2 - TV Edition</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #1e293b;
+      --accent: #ec4899;
+      --accent-2: #8b5cf6;
+      --green: #10b981;
+      --blue: #0284c7;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+    /* Thanh tiêu đề trên cùng */
+    header {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.5);
+      z-index: 50;
+    }
+    header h1 { font-size: 1.15rem; font-weight: 800; letter-spacing: 0.5px; }
+    .header-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-icon {
+      background: rgba(255,255,255,0.2);
+      border: 1px solid rgba(255,255,255,0.25);
+      color: #fff;
+      padding: 7px 14px;
+      border-radius: 20px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-icon:hover, .btn-icon:focus { background: rgba(255,255,255,0.35); outline: 2px solid #fff; }
+
+    /* Bố cục chính: Ngang 70/30 cho TV */
+    .main-layout {
+      flex: 1;
+      display: flex;
+      flex-direction: row;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Cột trái: Màn hình phát video (70%) */
+    .stage-col {
+      flex: 7;
+      display: flex;
+      flex-direction: column;
+      background: #000;
+      position: relative;
+      min-width: 0;
+    }
+    .player-wrapper {
+      flex: 1;
+      position: relative;
+      width: 100%;
+      background: #000;
+    }
+    #player, #localPlayer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #localPlayer { display: none; object-fit: contain; background: #000; }
+
+    /* Thanh trạng thái & điều khiển dưới màn hình video */
+    .stage-bar {
+      background: var(--panel);
+      padding: 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      border-top: 1px solid #1f2937;
+      flex-shrink: 0;
+    }
+    .now-info { min-width: 0; flex: 1; }
+    .now-label { font-size: 0.72rem; color: var(--accent); text-transform: uppercase; font-weight: 700; }
+    .now-title { font-size: 1rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .next-preview { font-size: 0.8rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .stage-controls { display: flex; gap: 8px; flex-shrink: 0; }
+    .ctrl-btn {
+      padding: 9px 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--card);
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    .ctrl-btn:hover, .ctrl-btn:focus { filter: brightness(1.2); outline: 2px solid var(--accent); }
+    .ctrl-btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
+    .ctrl-btn.usb { background: var(--blue); }
+
+    /* Cột phải: Chọn bài & Hàng chờ (30%) */
+    .sidebar-col {
+      flex: 3;
+      min-width: 320px;
+      max-width: 440px;
+      background: var(--bg);
+      border-left: 1px solid #1e293b;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      overflow: hidden;
+    }
+
+    .search-box { display: flex; gap: 6px; margin-bottom: 10px; flex-shrink: 0; }
+    input[type="text"] {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: var(--card);
+      color: #fff;
+      font-size: 0.9rem;
+      outline: none;
+    }
+    input[type="text"]:focus { border-color: var(--accent); }
+    .btn-add {
+      padding: 0 14px;
+      border: none;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .tabs { display: flex; gap: 6px; margin-bottom: 10px; flex-shrink: 0; }
+    .tab {
+      flex: 1;
+      padding: 9px 4px;
+      text-align: center;
+      border-radius: 8px;
+      background: var(--card);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .tab.active { background: var(--accent-2); color: #fff; }
+
+    .song-list {
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-right: 4px;
+    }
+    .song-item {
+      background: var(--card);
+      padding: 10px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .song-thumb {
+      width: 60px;
+      height: 45px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.3rem;
+      flex-shrink: 0;
+    }
+    .song-info { flex: 1; min-width: 0; }
+    .song-title {
+      font-size: 0.86rem;
+      font-weight: 600;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.65rem;
+      padding: 2px 5px;
+      border-radius: 4px;
+      margin-right: 4px;
+      font-weight: 700;
+    }
+    .badge.yt { background: #dc2626; }
+    .badge.hdd { background: var(--blue); }
+    .song-actions { display: flex; gap: 6px; margin-top: 6px; }
+    .mini-btn {
+      padding: 4px 9px;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: #334155;
+    }
+    .mini-btn.up { background: var(--green); }
+    .mini-btn.del { background: var(--danger); }
+    .mini-btn.pick { background: var(--accent); }
+
+    .empty { text-align: center; color: var(--muted); padding: 24px 10px; font-size: 0.86rem; line-height: 1.5; }
+
+    /* Chế độ Toàn màn hình sân khấu */
+    body.stage-fullscreen header,
+    body.stage-fullscreen .sidebar-col { display: none; }
+    body.stage-fullscreen .stage-col { flex: 1; }
+
+    /* Banner chế độ Remote trên điện thoại */
+    .remote-banner {
+      display: none;
+      background: #1e1b4b;
+      border-bottom: 2px solid var(--accent-2);
+      padding: 10px 14px;
+      text-align: center;
+      font-size: 0.88rem;
+      flex-shrink: 0;
+    }
+
+    /* Giao diện dọc tự động cho điện thoại / màn hình nhỏ */
+    @media (max-width: 899px) {
+      body { height: auto; min-height: 100vh; overflow: auto; }
+      .main-layout { flex-direction: column; overflow: visible; }
+      .stage-col { flex: none; }
+      .player-wrapper { padding-top: 56.25%; height: auto; }
+      .stage-bar { flex-direction: column; align-items: stretch; }
+      .stage-controls { justify-content: space-between; }
+      .stage-controls .ctrl-btn { flex: 1; }
+      .sidebar-col { max-width: none; min-width: 0; border-left: none; overflow: visible; }
+      .song-list { overflow: visible; }
+    }
+
+    /* Modal */
+    .modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.85);
+      z-index: 200;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal.open { display: flex; }
+    .modal-box {
+      background: var(--card);
+      padding: 24px;
+      border-radius: 16px;
+      width: 100%;
+      max-width: 420px;
+      text-align: center;
+    }
+    .modal-box h3 { margin-bottom: 10px; font-size: 1.15rem; }
+    .modal-box p { font-size: 0.88rem; color: var(--muted); margin-bottom: 14px; line-height: 1.4; }
+    #qrcode { background: #fff; padding: 14px; display: inline-block; border-radius: 12px; margin-bottom: 12px; }
+    .hidden-input { display: none; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🎤 KARAOKE PRO — TV EDITION</h1>
+    <div class="header-actions" id="hostHeaderBtns">
+      <button class="btn-icon" onclick="toggleFullscreen()">⛶ Toàn màn hình (F)</button>
+      <button class="btn-icon" onclick="openQrModal()">📱 Mã QR Chọn Bài</button>
+      <button class="btn-icon" onclick="openApiModal()">⚙️ API Key</button>
+    </div>
+  </header>
+
+  <div class="remote-banner" id="remoteBanner">
+    📡 Đã kết nối TV phòng: <b id="remoteRoomLabel">...</b> — Chọn bài để phát lên TV
+  </div>
+
+  <div class="main-layout">
+    <!-- CỘT TRÁI: MÀN HÌNH VIDEO -->
+    <div class="stage-col" id="stageCol">
+      <div class="player-wrapper" id="playerWrapper">
+        <div id="player"></div>
+        <video id="localPlayer" controls playsinline></video>
+      </div>
+
+      <div class="stage-bar">
+        <div class="now-info">
+          <div class="now-label">Đang phát</div>
+          <div class="now-title" id="nowTitle">Chưa có bài hát nào</div>
+          <div class="next-preview" id="nextPreview">Tiếp theo: Trống</div>
+        </div>
+        <div class="stage-controls">
+          <button class="ctrl-btn" onclick="triggerReplay()">⏮ Hát lại (R)</button>
+          <button class="ctrl-btn primary" onclick="triggerNext()">⏭ Qua bài (N)</button>
+          <button class="ctrl-btn usb" id="btnLoadFolder" onclick="document.getElementById('hddFolderInput').click()">📂 Nạp Thư mục HDD</button>
+          <button class="ctrl-btn usb" id="btnLoadFiles" onclick="document.getElementById('hddFileInput').click()">📄 Chọn File</button>
+        </div>
+      </div>
+
+      <input type="file" id="hddFolderInput" class="hidden-input" webkitdirectory directory multiple onchange="handleHddFiles(this.files)" />
+      <input type="file" id="hddFileInput" class="hidden-input" multiple accept="video/*,audio/*,.mp4,.mkv,.avi,.mov,.webm,.mp3,.wav,.flac,.m4a" onchange="handleHddFiles(this.files)" />
+    </div>
+
+    <!-- CỘT PHẢI: DANH SÁCH & TÌM KIẾM -->
+    <div class="sidebar-col">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Tìm YouTube, bài HDD hoặc dán link..." oninput="filterLocalIfActive()" onkeydown="if(event.key==='Enter') handleSearchOrAdd()" />
+        <button class="btn-add" onclick="handleSearchOrAdd()">Tìm</button>
+      </div>
+
+      <div class="tabs">
+        <div class="tab active" id="tabQueue" onclick="switchTab('queue')">Hàng chờ (<span id="queueCount">0</span>)</div>
+        <div class="tab" id="tabHdd" onclick="switchTab('hdd')">Ổ cứng (<span id="hddCount">0</span>)</div>
+        <div class="tab" id="tabSearch" onclick="switchTab('search')">YouTube</div>
+      </div>
+
+      <div id="queueView" class="song-list"></div>
+      <div id="hddView" class="song-list" style="display:none;"></div>
+      <div id="searchView" class="song-list" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- Modal Mã QR -->
+  <div class="modal" id="qrModal">
+    <div class="modal-box">
+      <h3>Quét mã QR để chọn bài từ xa</h3>
+      <p>Dùng điện thoại quét mã trên màn hình TV để chọn bài YouTube hoặc bài từ ổ cứng HDD.</p>
+      <div id="qrcode"></div>
+      <p id="roomStatus" style="color:var(--green); font-weight:700;">Đang khởi tạo phòng...</p>
+      <button class="ctrl-btn" style="width:100%;" onclick="closeModal('qrModal')">Đóng</button>
+    </div>
+  </div>
+
+  <!-- Modal API Key -->
+  <div class="modal" id="apiModal">
+    <div class="modal-box">
+      <h3>YouTube Data API v3 Key</h3>
+      <p>Dán API Key của bạn để tìm kiếm bài hát YouTube trực tiếp ngay trên TV và điện thoại khách.</p>
+      <input type="text" id="apiKeyInput" placeholder="AIzaSy..." style="width:100%; margin-bottom:12px;" />
+      <div style="display:flex; gap:8px;">
+        <button class="ctrl-btn primary" style="flex:1;" onclick="saveApiKey()">Lưu lại</button>
+        <button class="ctrl-btn" style="flex:1;" onclick="closeModal('apiModal')">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    const urlParams = new URLSearchParams(window.location.search);
+    const targetRoomId = urlParams.get('room');
+    const isRemote = !!targetRoomId;
+
+    let player = null;
+    const localPlayer = document.getElementById('localPlayer');
+    let queue = [];
+    let currentSong = null;
+    let localLibrary = [];
+    let localFileUrls = {};
+    let apiKey = localStorage.getItem('yt_api_key') || '';
+
+    let peer = null;
+    let hostConnections = [];
+    let remoteConn = null;
+    let myRoomId = 'KTV-' + Math.random().toString(36).substring(2, 7).toUpperCase();
+
+    if (isRemote) {
+      setupRemoteMode();
+    } else {
+      setupHostMode();
+    }
+
+    // Phím tắt cho bàn phím / Remote TV
+    document.addEventListener('keydown', (e) => {
+      if (document.activeElement.tagName === 'INPUT') return;
+      if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+      if (e.key === 'n' || e.key === 'N') triggerNext();
+      if (e.key === 'r' || e.key === 'R') triggerReplay();
+    });
+
+    function toggleFullscreen() {
+      document.body.classList.toggle('stage-fullscreen');
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    // ==================== CHẾ ĐỘ TV (HOST) ====================
+    function setupHostMode() {
+      localPlayer.addEventListener('ended', () => nextSong());
+      peer = new Peer(myRoomId);
+      peer.on('open', (id) => {
+        document.getElementById('roomStatus').textContent = `Mã phòng TV: ${id} (Sẵn sàng)`;
+        const qrBox = document.getElementById('qrcode');
+        qrBox.innerHTML = '';
+        const remoteUrl = `${window.location.origin}${window.location.pathname}?room=${id}`;
+        new QRCode(qrBox, { text: remoteUrl, width: 240, height: 240 });
+      });
+      peer.on('connection', (conn) => {
+        hostConnections.push(conn);
+        conn.on('open', () => syncStateToRemotes());
+        conn.on('data', (msg) => {
+          if (msg.type === 'ADD_SONG') addToQueue(msg.song);
+          if (msg.type === 'NEXT') nextSong();
+          if (msg.type === 'REPLAY') replaySong();
+          if (msg.type === 'PRIORITIZE') prioritize(msg.index);
+          if (msg.type === 'REMOVE') removeFromQueue(msg.index);
+        });
+        conn.on('close', () => { hostConnections = hostConnections.filter(c => c !== conn); });
+      });
+    }
+
+    function syncStateToRemotes() {
+      const payload = { type: 'SYNC', queue, currentSong, localLibrary, apiKey };
+      hostConnections.forEach(c => { if (c.open) c.send(payload); });
+    }
+
+    // ==================== CHẾ ĐỘ ĐIỆN THOẠI CHỌN BÀI (REMOTE) ====================
+    function setupRemoteMode() {
+      document.getElementById('playerWrapper').style.display = 'none';
+      document.getElementById('hostHeaderBtns').style.display = 'none';
+      document.getElementById('btnLoadFolder').style.display = 'none';
+      document.getElementById('btnLoadFiles').style.display = 'none';
+      document.getElementById('remoteBanner').style.display = 'block';
+      document.getElementById('remoteRoomLabel').textContent = targetRoomId;
+
+      peer = new Peer();
+      peer.on('open', () => {
+        remoteConn = peer.connect(targetRoomId);
+        remoteConn.on('data', (msg) => {
+          if (msg.type === 'SYNC') {
+            queue = msg.queue || [];
+            currentSong = msg.currentSong;
+            localLibrary = msg.localLibrary || [];
+            if (msg.apiKey) apiKey = msg.apiKey;
+            updateNowPlayingUI();
+            renderQueue();
+            renderHddList();
+          }
+        });
+      });
+    }
+
+    function sendToHost(payload) {
+      if (remoteConn && remoteConn.open) remoteConn.send(payload);
+      else alert('Mất kết nối tới TV. Hãy quét lại mã QR.');
+    }
+
+    // ==================== Ổ CỨNG HDD / USB ====================
+    function handleHddFiles(files) {
+      const allowedExt = /\.(mp4|mkv|webm|mov|avi|mp3|wav|m4a|flac|ogg)$/i;
+      let addedCount = 0;
+      Array.from(files).forEach((file, idx) => {
+        if (file.type.startsWith('video/') || file.type.startsWith('audio/') || allowedExt.test(file.name)) {
+          const id = 'hdd_' + Date.now() + '_' + idx;
+          const cleanTitle = file.name.replace(/\.[^/.]+$/, '');
+          localFileUrls[id] = URL.createObjectURL(file);
+          localLibrary.push({ id, title: cleanTitle, source: 'local' });
+          addedCount++;
+        }
+      });
+      renderHddList();
+      syncStateToRemotes();
+      switchTab('hdd');
+      alert(`Đã nạp ${addedCount} bài hát/video từ ổ cứng!`);
+    }
+
+    function renderHddList(filterText = '') {
+      document.getElementById('hddCount').textContent = localLibrary.length;
+      const el = document.getElementById('hddView');
+      const filtered = localLibrary.filter(s => s.title.toLowerCase().includes(filterText.toLowerCase()));
+      if (!localLibrary.length) {
+        el.innerHTML = '<div class="empty">Chưa có dữ liệu ổ cứng. Bấm <b>📂 Nạp Thư mục HDD</b> hoặc <b>📄 Chọn File</b> để nạp nhạc từ USB.</div>';
+        return;
+      }
+      if (!filtered.length) {
+        el.innerHTML = '<div class="empty">Không tìm thấy bài phù hợp trong ổ cứng.</div>';
+        return;
+      }
+      el.innerHTML = filtered.slice(0, 120).map(s => {
+        const safeTitle = s.title.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        return `
+          <div class="song-item">
+            <div class="song-thumb">💾</div>
+            <div class="song-info">
+              <div class="song-title"><span class="badge hdd">HDD</span>${s.title}</div>
+              <div class="song-actions">
+                <button class="mini-btn pick" onclick="requestAddSong({id:'${s.id}', title:'${safeTitle}', source:'local'})">+ Chọn bài</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    function filterLocalIfActive() {
+      if (document.getElementById('tabHdd').classList.contains('active')) {
+        renderHddList(document.getElementById('searchInput').value.trim());
+      }
+    }
+
+    // ==================== TRÌNH PHÁT ====================
+    function onYouTubeIframeAPIReady() {
+      if (isRemote) return;
+      player = new YT.Player('player', {
+        height: '100%', width: '100%', videoId: '',
+        playerVars: { autoplay: 1, controls: 1, rel: 0, playsinline: 1 },
+        events: { onStateChange: (e) => { if (e.data === YT.PlayerState.ENDED) nextSong(); } }
+      });
+      renderQueue();
+    }
+
+    function playSong(song) {
+      currentSong = song;
+      updateNowPlayingUI();
+      if (song.source === 'local') {
+        if (player && player.stopVideo) player.stopVideo();
+        document.getElementById('player').style.display = 'none';
+        localPlayer.style.display = 'block';
+        localPlayer.src = localFileUrls[song.id];
+        localPlayer.play().catch(() => {});
+      } else {
+        localPlayer.pause();
+        localPlayer.style.display = 'none';
+        document.getElementById('player').style.display = 'block';
+        if (player && player.loadVideoById) player.loadVideoById(song.id);
+      }
+      syncStateToRemotes();
+    }
+
+    function updateNowPlayingUI() {
+      document.getElementById('nowTitle').textContent = currentSong ? currentSong.title : 'Chưa có bài hát nào';
+      document.getElementById('nextPreview').textContent = queue.length > 0 ? `Tiếp theo: ${queue[0].title}` : 'Tiếp theo: Trống';
+    }
+
+    // ==================== HÀNG CHỜ ====================
+    function requestAddSong(song) {
+      if (isRemote) {
+        sendToHost({ type: 'ADD_SONG', song });
+        alert('Đã gửi bài lên TV!');
+      } else {
+        addToQueue(song);
+      }
+    }
+
+    function addToQueue(song) {
+      if (!currentSong) playSong(song);
+      else {
+        queue.push(song);
+        updateNowPlayingUI();
+        renderQueue();
+        syncStateToRemotes();
+      }
+    }
+
+    function triggerNext() { isRemote ? sendToHost({ type: 'NEXT' }) : nextSong(); }
+    function triggerReplay() { isRemote ? sendToHost({ type: 'REPLAY' }) : replaySong(); }
+
+    function nextSong() {
+      if (queue.length > 0) {
+        const next = queue.shift();
+        renderQueue();
+        playSong(next);
+      } else {
+        currentSong = null;
+        updateNowPlayingUI();
+        syncStateToRemotes();
+      }
+    }
+
+    function replaySong() {
+      if (!currentSong) return;
+      if (currentSong.source === 'local') { localPlayer.currentTime = 0; localPlayer.play(); }
+      else if (player) { player.seekTo(0); player.playVideo(); }
+    }
+
+    function prioritize(i) {
+      if (isRemote) return sendToHost({ type: 'PRIORITIZE', index: i });
+      if (i === 0) return;
+      const [item] = queue.splice(i, 1);
+      queue.unshift(item);
+      updateNowPlayingUI();
+      renderQueue();
+      syncStateToRemotes();
+    }
+
+    function removeFromQueue(i) {
+      if (isRemote) return sendToHost({ type: 'REMOVE', index: i });
+      queue.splice(i, 1);
+      updateNowPlayingUI();
+      renderQueue();
+      syncStateToRemotes();
+    }
+
+    function renderQueue() {
+      document.getElementById('queueCount').textContent = queue.length;
+      const el = document.getElementById('queueView');
+      if (!queue.length) {
+        el.innerHTML = '<div class="empty">Hàng chờ đang trống. Hãy chọn bài từ YouTube hoặc Ổ cứng HDD!</div>';
+        return;
+      }
+      el.innerHTML = queue.map((s, i) => `
+        <div class="song-item">
+          ${s.source === 'local'
+            ? '<div class="song-thumb">💾</div>'
+            : `<img class="song-thumb" src="https://i.ytimg.com/vi/${s.id}/mqdefault.jpg" alt="" />`}
+          <div class="song-info">
+            <div class="song-title">
+              <span class="badge ${s.source === 'local' ? 'hdd' : 'yt'}">${s.source === 'local' ? 'HDD' : 'YT'}</span>
+              ${i + 1}. ${s.title}
+            </div>
+            <div class="song-actions">
+              <button class="mini-btn up" onclick="prioritize(${i})">⬆ Ưu tiên</button>
+              <button class="mini-btn del" onclick="removeFromQueue(${i})">✕ Xóa</button>
+            </div>
+          </div>
+        </div>`).join('');
+    }
+
+    // ==================== YOUTUBE ====================
+    function extractVideoId(input) {
+      const regExp = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+      const match = input.match(regExp);
+      return match ? match[1] : (/^[a-zA-Z0-9_-]{11}$/.test(input.trim()) ? input.trim() : null);
+    }
+
+    async function handleSearchOrAdd() {
+      const val = document.getElementById('searchInput').value.trim();
+      if (!val) return;
+      const vid = extractVideoId(val);
+      if (vid) {
+        requestAddSong({ id: vid, title: `YouTube (${vid})`, source: 'youtube' });
+        document.getElementById('searchInput').value = '';
+        switchTab('queue');
+        return;
+      }
+      if (apiKey) {
+        switchTab('search');
+        const searchView = document.getElementById('searchView');
+        searchView.innerHTML = '<div class="empty">Đang tìm kiếm trên YouTube...</div>';
+        try {
+          const q = encodeURIComponent(val + ' karaoke');
+          const res = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=12&q=${q}&key=${apiKey}`);
+          const data = await res.json();
+          if (data.error) throw new Error(data.error.message);
+          renderSearchResults(data.items || []);
+        } catch (err) {
+          searchView.innerHTML = `<div class="empty">Lỗi API: ${err.message}</div>`;
+        }
+      } else {
+        window.open(`https://m.youtube.com/results?search_query=${encodeURIComponent(val + ' karaoke')}`, '_blank');
+      }
+    }
+
+    function renderSearchResults(items) {
+      const el = document.getElementById('searchView');
+      if (!items.length) {
+        el.innerHTML = '<div class="empty">Không tìm thấy bài hát phù hợp.</div>';
+        return;
+      }
+      el.innerHTML = items.map(item => {
+        const id = item.id.videoId;
+        const title = item.snippet.title.replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        return `
+          <div class="song-item">
+            <img class="song-thumb" src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="" />
+            <div class="song-info">
+              <div class="song-title"><span class="badge yt">YT</span>${item.snippet.title}</div>
+              <div class="song-actions">
+                <button class="mini-btn pick" onclick="requestAddSong({id:'${id}', title:'${title}', source:'youtube'})">+ Chọn bài</button>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // ==================== TIỆN ÍCH ====================
+    function switchTab(tab) {
+      ['queue', 'hdd', 'search'].forEach(t => {
+        document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('active', t === tab);
+        document.getElementById(t + 'View').style.display = t === tab ? 'flex' : 'none';
+      });
+    }
+    function openQrModal() { document.getElementById('qrModal').classList.add('open'); }
+    function openApiModal() {
+      document.getElementById('apiKeyInput').value = apiKey;
+      document.getElementById('apiModal').classList.add('open');
+    }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function saveApiKey() {
+      apiKey = document.getElementById('apiKeyInput').value.trim();
+      localStorage.setItem('yt_api_key', apiKey);
+      closeModal('apiModal');
+      syncStateToRemotes();
+      alert('Đã lưu YouTube API Key!');
+    }
+  </script>
+</body>
+</html>
